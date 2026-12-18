@@ -3,18 +3,22 @@ from __future__ import annotations
 
 from rich.markup import escape
 from textual.app import ComposeResult
-from textual.containers import Container
+from textual.containers import VerticalScroll
 from textual.widgets import Static
 
+from mits.data import is_overdue
 
-class DetailPanel(Container):
+
+class DetailPanel(VerticalScroll):
     DEFAULT_CSS = """
     DetailPanel {
         width: 1fr;
+        min-width: 26;
         height: 100%;
         background: $background;
         border-left: tall $primary;
         padding: 0 2;
+        scrollbar-size: 1 1;
     }
     #dp_title {
         color: $accent;
@@ -68,7 +72,6 @@ class DetailPanel(Container):
         self.query_one("#dp_title", Static).update(title)
         self.query_one("#dp_title", Static).display = True
 
-        # Render metadata as stacked lines to keep details readable.
         chips: list[str] = []
         schedule: list[str] = []
 
@@ -80,20 +83,30 @@ class DetailPanel(Container):
             chips.append(f"list: [bold]{escape(lst)}[/]")
 
         if task.get("done"):
-            chips.append("status: [$success]done ✓[/]")
+            done_badge = "[$success]done ✓[/]"
+            if task.get("is_mit"):
+                done_badge += "  [dim](MIT ★)[/]"
+            chips.append(f"status: {done_badge}")
         elif task.get("is_mit"):
             chips.append("status: [$accent]MIT ★[/]")
         else:
             chips.append("status: [dim]active[/]")
 
+        if task.get("created"):
+            chips.append(f"created: [bold]{escape(task['created'])}[/]")
+
+        if task.get("completed_at"):
+            chips.append(f"completed: [bold]{escape(task['completed_at'])}[/]")
+
         if task.get("due"):
-            schedule.append(f"due: [bold]{escape(task['due'])}[/]")
+            due_val = escape(task["due"])
+            if is_overdue(task):
+                schedule.append(f"due: [bold $error]{due_val} (overdue)[/]")
+            else:
+                schedule.append(f"due: [bold]{due_val}[/]")
 
         if task.get("recur"):
             schedule.append(f"recur: [bold]{escape(task['recur'])}[/]")
-
-        if task.get("created"):
-            chips.append(f"created: [bold]{escape(task['created'])}[/]")
 
         lines: list[str] = []
         if chips:
@@ -124,41 +137,40 @@ class DetailPanel(Container):
         if not project_name:
             self.clear()
             return
-            
+
         self.query_one("#dp_empty", Static).display = False
 
         self.query_one("#dp_title", Static).update(f"#[bold]{escape(project_name)}[/]")
         self.query_one("#dp_title", Static).display = True
-        
+
         total = len(project_tasks)
         done  = sum(1 for t in project_tasks if t.get("done"))
-        mits  = sum(1 for t in project_tasks if t.get("is_mit"))
-        
-        parts = [
-            f"{done}/{total} tasks done",
-        ]
+        mits  = sum(1 for t in project_tasks if t.get("is_mit") and not t.get("done"))
+
+        parts = [f"{done}/{total} tasks done"]
         if mits:
-            parts.append(f"[$accent]{mits} MITs[/]")
-            
+            parts.append(f"[$accent]{mits} MIT{'s' if mits != 1 else ''}[/]")
+
         meta_str = " • ".join(parts)
         self.query_one("#dp_meta", Static).update(meta_str)
         self.query_one("#dp_meta", Static).display = True
-        
+
         if project_tasks:
-            lines = ["\n[dim]── tasks ───────────────────[/]\n"]
+            lines = ["\n[dim]── tasks (Enter to open) ──[/]\n"]
             incomplete = [t for t in project_tasks if not t.get("done")]
             for t in incomplete:
                 prefix = "[$accent]★[/]" if t.get("is_mit") else "○"
                 lines.append(f"{prefix} {escape(t.get('title', ''))}")
-                
+
             completed = [t for t in project_tasks if t.get("done")]
             if completed:
                 if incomplete:
                     lines.append("")
                 for t in completed:
                     lines.append(f"[dim]✓ {escape(t.get('title', ''))}[/]")
-            
+
             self.query_one("#dp_notes", Static).update("\n".join(lines))
             self.query_one("#dp_notes", Static).display = True
         else:
-            self.query_one("#dp_notes", Static).display = False
+            self.query_one("#dp_notes", Static).update("\n[dim]press Enter to open · a to add tasks[/]")
+            self.query_one("#dp_notes", Static).display = True

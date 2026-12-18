@@ -1,28 +1,30 @@
-.PHONY: install run launch clean reset report dev build publish demo-gifs
+.PHONY: install run launch clean reset report dev test lint build publish
 
 VENV = .venv
 PY   = $(VENV)/bin/python
 PIP  = $(VENV)/bin/pip
 
 install:
-	python -m venv $(VENV)
+	python3 -m venv $(VENV)
 	$(PIP) install -U pip
-	$(PIP) install -r requirements.txt
+	$(PIP) install -e ".[dev]"
 
 run: launch
 
 launch:
-	$(PY) mits.py
+	$(VENV)/bin/mits
 
 dev:
-	$(VENV)/bin/textual run --dev mits.py
+	$(VENV)/bin/textual run --dev mits.app:ForgeApp
 
 report:
-	$(PY) mits.py --report
+	$(VENV)/bin/mits --report
 
-demo-gifs:
-	$(PIP) install -q pillow cairosvg
-	$(PY) scripts/generate_demo_gifs.py
+test:
+	$(VENV)/bin/pytest
+
+lint:
+	$(VENV)/bin/ruff check src tests
 
 build:
 	$(PY) -m pip install -q build
@@ -39,4 +41,4 @@ reset:
 	rm -f ~/.local/share/mits/data.json ~/.config/mits/config.json ~/.local/share/mit/data.json ~/.config/mit/config.json ~/.forge/data.json
 
 clean:
-	rm -rf __pycache__ $(VENV) widgets/__pycache__ dist build *.egg-info
+	rm -rf __pycache__ $(VENV) src/mits/__pycache__ src/mits/widgets/__pycache__ dist build *.egg-info src/*.egg-info .pytest_cache .ruff_cache

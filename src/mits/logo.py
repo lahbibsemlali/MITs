@@ -6,6 +6,7 @@ Box-drawing block letters. Width: 14 chars, 3 lines.
   ║╚╝║ ║  ║  ╚═╗
   ╩  ╩ ╩  ╩  ╚═╝
 """
+from __future__ import annotations
 
 _L1 = "╔╗╔╗ ╦ ╔╦╗ ╔═╗"
 _L2 = "║╚╝║ ║  ║  ╚═╗"
@@ -35,7 +36,6 @@ LOGO_CLI = "\n".join(LOGO_CLI_LINES)
 def print_logo(console=None) -> None:
     """Print the MITs logo to stdout via Rich (or a supplied Console)."""
     from rich.console import Console
-    from rich.text import Text
 
     c = console or Console()
     c.print(LOGO_CLI)
